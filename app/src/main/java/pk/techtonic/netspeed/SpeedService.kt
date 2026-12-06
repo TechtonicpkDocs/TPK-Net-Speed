@@ -55,19 +55,24 @@ fun formatBytes(n: Long, units: String): String {
     }
 }
 
-fun formatCompact(bps: Long, units: String): String {
+fun formatIconSpeed(bps: Long, units: String): String {
+    // Status-bar icon text: number + unit + "/s", always, max 6 chars
+    // ("80K/s", "999B/s", "1.2M/s") so the icon never grows wider than
+    // the slot and the digits never shrink as the number grows.
     if (units == "bits") {
         val bits = bps * 8
         return when {
-            bits < 1000 -> "$bits"
-            bits < 1_000_000 -> String.format(Locale.US, "%.0fK", bits / 1000.0)
-            else -> String.format(Locale.US, "%.1fM", bits / 1_000_000.0)
+            bits < 1000 -> "${bits}b/s"
+            bits < 100_000 -> "${bits / 1000}Kb/s"
+            else -> "${(bits / 1_000_000.0).toInt()}Mb/s"
         }
     }
     return when {
-        bps < 1024 -> "$bps"
-        bps < 1024 * 1024 -> String.format(Locale.US, "%.0fK", bps / 1024.0)
-        else -> String.format(Locale.US, "%.1fM", bps / (1024.0 * 1024.0))
+        bps < 1000 -> "${bps}B/s"
+        bps < 1024 * 1024 -> "${(bps / 1024).toInt()}K/s"
+        bps / (1024.0 * 1024.0) < 10 ->
+            String.format(Locale.US, "%.1fM/s", bps / (1024.0 * 1024.0))
+        else -> "${(bps / (1024.0 * 1024.0)).toInt()}M/s"
     }
 }
 
@@ -78,7 +83,7 @@ fun displayedKbps(bps: Long, units: String): Double {
 fun speedColorHex(kbps: Double): String {
     return when {
         kbps < 20 -> "#FF4444"
-        kbps < 500 -> "#FFBB33"
+        kbps < 500 -> "#FF9800"
         else -> "#4CAF50"
     }
 }
@@ -194,10 +199,11 @@ class SpeedService : Service() {
     }
 
     private fun indicatorIcon(text: String): IconCompat {
-        // The status bar squeezes the icon into a small slot, so the text
-        // must fill the bitmap: text at 92% of the height, and the bitmap
-        // only as wide as the text needs. That makes the digits come out
-        // about the same size as the clock, instead of tiny and unreadable.
+        // The status bar caps the icon's width: a bitmap sized to the text
+        // shrinks as the number grows (1 digit big, 4 digits thin). So the
+        // canvas width is FIXED — measured once from the widest icon string
+        // ("999K/s", 6 chars) — and the text size never changes. Every
+        // value then renders at the same height, about the clock's size.
         val density = resources.displayMetrics.density
         val h = (48 * density).toInt()
         val paint = Paint().apply {
@@ -206,7 +212,7 @@ class SpeedService : Service() {
             typeface = Typeface.DEFAULT_BOLD
             isAntiAlias = true
         }
-        val w = (paint.measureText(text) + h * 0.16f).toInt()
+        val w = (paint.measureText("999K/s") + h * 0.16f).toInt()
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val bounds = Rect()
@@ -220,6 +226,17 @@ class SpeedService : Service() {
     private fun transparentIcon(): IconCompat {
         val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
         return IconCompat.createWithBitmap(bitmap)
+    }
+
+    private fun coloredTitle(down: Long, up: Long): Spanned {
+        // Coloured live speeds in the notification title, so the colours
+        // show in BOTH styles — Compact never had the coloured lines.
+        val units = prefs.speedUnits
+        val downColor = speedColorHex(displayedKbps(down, units))
+        val upColor = speedColorHex(displayedKbps(up, units))
+        val html = "<font color='$downColor'>↓ ${formatSpeed(down, units)}</font>" +
+            "   <font color='$upColor'>↑ ${formatSpeed(up, units)}</font>"
+        return Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY)
     }
 
     private fun buildBigText(
@@ -269,13 +286,11 @@ class SpeedService : Service() {
     ): Notification {
         val hidden = !connected && prefs.hideWhenDisconnected
         val units = prefs.speedUnits
-        val downText = formatSpeed(down, units)
-        val upText = formatSpeed(up, units)
 
         val indicatorText = when (prefs.speedToShow) {
-            "down" -> formatCompact(down, units)
-            "up" -> formatCompact(up, units)
-            else -> formatCompact(down + up, units)
+            "down" -> formatIconSpeed(down, units)
+            "up" -> formatIconSpeed(up, units)
+            else -> formatIconSpeed(down + up, units)
         }
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -289,7 +304,7 @@ class SpeedService : Service() {
             builder.setContentText("")
         } else {
             if (prefs.showDownUp) {
-                builder.setContentTitle("↓ $downText   ↑ $upText")
+                builder.setContentTitle(coloredTitle(down, up))
             } else {
                 builder.setContentTitle("TECHTONICPK Net Speed")
             }

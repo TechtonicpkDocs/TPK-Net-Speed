@@ -7,17 +7,20 @@ beyond the notification.
 ## What it shows
 
 - **Status bar indicator:** the live speed as text in the status bar
-  (drawn into the notification icon, updated every second). Choose
-  Total, Download or Upload speed in Settings. The text is white,
-  the same as every status-bar icon.
+  (drawn into the notification icon, updated every second), always
+  with its unit — e.g. 80K/s, 950B/s, 1.2M/s. The icon canvas is a
+  fixed width (the widest 6-character value), so the digits stay the
+  same size no matter how big the number gets. The text is white,
+  the same as every status-bar icon — Android strips colour from
+  status-bar icons, so the colours live in the notification below.
 - **Notification:** down/up speeds and today's usage. Style Compact
-  (one line) or Full (expanded lines).
-- **Speed colours (expanded notification, Full style):** down arrow
-  on the first line, up arrow on the second, each coloured by its
-  own live speed — under 20 KB/s RED (weak), 20 to 500 KB/s YELLOW
-  (medium), over 500 KB/s GREEN (strong). The collapsed
-  notification title stays plain text; colours show when you pull
-  the notification shade down.
+  (one line) or Full (expanded lines); Full is the default.
+- **Speed colours (notification, both styles):** the down and up
+  speeds are each coloured by their own live speed — under 20 KB/s
+  RED (weak), 20 to 500 KB/s AMBER (medium — a deep amber, so it
+  reads on light and dark screens alike; pale yellow vanished on a
+  light background), over 500 KB/s GREEN (strong). The colours show
+  in the notification title and in the expanded lines.
 - **Today's data usage,** split into Mobile and Wi-Fi (resets at
   midnight). Units: Bytes per second or Bits per second; data in
   MiB (1024) or MB (1000).

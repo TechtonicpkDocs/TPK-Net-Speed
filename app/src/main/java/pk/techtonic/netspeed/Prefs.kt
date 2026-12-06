@@ -28,7 +28,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("data_units", v).apply()
 
     var notificationStyle: String
-        get() = sp.getString("notification_style", "compact") ?: "compact"
+        get() = sp.getString("notification_style", "full") ?: "full"
         set(v) = sp.edit().putString("notification_style", v).apply()
 
     var showDailyMobile: Boolean

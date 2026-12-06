@@ -58,7 +58,7 @@
             android:title="Notification Style"
             android:entries="@array/notification_style_entries"
             android:entryValues="@array/notification_style_values"
-            android:defaultValue="compact"
+            android:defaultValue="full"
             android:summary="%s" />
 
         <SwitchPreferenceCompat
