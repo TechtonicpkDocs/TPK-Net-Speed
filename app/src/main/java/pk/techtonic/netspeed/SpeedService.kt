@@ -133,6 +133,7 @@ class SpeedService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        SpeedState.running = false
         handler.removeCallbacks(tick)
         super.onDestroy()
     }
@@ -169,6 +170,13 @@ class SpeedService : Service() {
         val dayTotal = (rx - prefs.rx0) + (tx - prefs.tx0)
         val dayMobile = (mobileRx - prefs.mobileRx0) + (mobileTx - prefs.mobileTx0)
         val dayWifi = (dayTotal - dayMobile).coerceAtLeast(0L)
+
+        SpeedState.down = down
+        SpeedState.up = up
+        SpeedState.dayTotal = dayTotal
+        SpeedState.dayMobile = dayMobile
+        SpeedState.dayWifi = dayWifi
+        SpeedState.running = true
 
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(NOTIF_ID, buildNotification(down, up, dayTotal, dayMobile, dayWifi, isConnected()))

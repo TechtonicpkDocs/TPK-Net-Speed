@@ -6,6 +6,11 @@ beyond the notification.
 
 ## What it shows
 
+- **Dashboard (main screen):** live download/upload speeds with units and
+  the same red/amber/green colours, today's Mobile, Wi-Fi and total usage,
+  and a "Reset daily usage" button (asks first, then zeroes today's
+  counters; midnight auto-reset still applies). Settings stays one tap
+  away on the bottom bar.
 - **Status bar indicator:** the live speed as text in the status bar
   (drawn into the notification icon, updated every second), in TWO
   rows — the number big on top, its unit ("K/s", "B/s", "M/s") smaller

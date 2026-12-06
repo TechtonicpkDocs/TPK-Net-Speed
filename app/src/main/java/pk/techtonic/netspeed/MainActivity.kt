@@ -7,6 +7,8 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
+import com.google.android.material.bottomnavigation.BottomNavigationView
 
 class MainActivity : AppCompatActivity() {
 
@@ -14,10 +16,22 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         if (savedInstanceState == null) {
-            supportFragmentManager.beginTransaction()
-                .replace(R.id.settings_container, SettingsFragment())
-                .commit()
+            showFragment(DashboardFragment())
         }
+        findViewById<BottomNavigationView>(R.id.bottom_nav)
+            .setOnItemSelectedListener { item ->
+                when (item.itemId) {
+                    R.id.nav_dashboard -> {
+                        showFragment(DashboardFragment())
+                        true
+                    }
+                    R.id.nav_settings -> {
+                        showFragment(SettingsFragment())
+                        true
+                    }
+                    else -> false
+                }
+            }
         if (Build.VERSION.SDK_INT >= 33) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED
@@ -32,5 +46,11 @@ class MainActivity : AppCompatActivity() {
         if (Prefs(this).speedEnabled) {
             SpeedService.start(this)
         }
+    }
+
+    private fun showFragment(fragment: Fragment) {
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.fragment_container, fragment)
+            .commit()
     }
 }
