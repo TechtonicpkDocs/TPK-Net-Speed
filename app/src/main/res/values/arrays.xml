@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="speed_to_show_entries">
+        <item>Total speed</item>
+        <item>Download speed</item>
+        <item>Upload speed</item>
+    </string-array>
+    <string-array name="speed_to_show_values">
+        <item>total</item>
+        <item>down</item>
+        <item>up</item>
+    </string-array>
+    <string-array name="speed_units_entries">
+        <item>Bytes per second</item>
+        <item>Bits per second</item>
+    </string-array>
+    <string-array name="speed_units_values">
+        <item>bytes</item>
+        <item>bits</item>
+    </string-array>
+    <string-array name="data_units_entries">
+        <item>Bytes, 1 MiB = 1024 KiB</item>
+        <item>Bytes, 1 MB = 1000 KB</item>
+    </string-array>
+    <string-array name="data_units_values">
+        <item>mib</item>
+        <item>mb</item>
+    </string-array>
+    <string-array name="notification_style_entries">
+        <item>Compact</item>
+        <item>Full</item>
+    </string-array>
+    <string-array name="notification_style_values">
+        <item>compact</item>
+        <item>full</item>
+    </string-array>
+</resources>

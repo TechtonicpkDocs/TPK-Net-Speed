@@ -7,18 +7,37 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.TrafficStats
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.text.Html
+import android.text.Spanned
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.IconCompat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-fun formatSpeed(bps: Long): String {
+fun formatSpeed(bps: Long, units: String): String {
+    if (units == "bits") {
+        val bits = bps * 8
+        return when {
+            bits < 1000 -> "$bits b/s"
+            bits < 1_000_000 -> String.format(Locale.US, "%.1f Kb/s", bits / 1000.0)
+            else -> String.format(Locale.US, "%.2f Mb/s", bits / 1_000_000.0)
+        }
+    }
     return when {
         bps < 1024 -> "$bps B/s"
         bps < 1024 * 1024 -> String.format(Locale.US, "%.1f KB/s", bps / 1024.0)
@@ -26,24 +45,47 @@ fun formatSpeed(bps: Long): String {
     }
 }
 
-fun formatBytes(n: Long): String {
+fun formatBytes(n: Long, units: String): String {
+    val base = if (units == "mb") 1000.0 else 1024.0
     return when {
-        n < 1024 -> "$n B"
-        n < 1024 * 1024 -> String.format(Locale.US, "%.1f KB", n / 1024.0)
-        n < 1024 * 1024 * 1024 -> String.format(Locale.US, "%.2f MB", n / (1024.0 * 1024.0))
-        else -> String.format(Locale.US, "%.2f GB", n / (1024.0 * 1024.0 * 1024.0))
+        n < base -> "$n B"
+        n < base * base -> String.format(Locale.US, "%.1f KB", n / base)
+        n < base * base * base -> String.format(Locale.US, "%.2f MB", n / (base * base))
+        else -> String.format(Locale.US, "%.2f GB", n / (base * base * base))
+    }
+}
+
+fun formatCompact(bps: Long, units: String): String {
+    if (units == "bits") {
+        val bits = bps * 8
+        return when {
+            bits < 1000 -> "$bits"
+            bits < 1_000_000 -> String.format(Locale.US, "%.0fK", bits / 1000.0)
+            else -> String.format(Locale.US, "%.1fM", bits / 1_000_000.0)
+        }
+    }
+    return when {
+        bps < 1024 -> "$bps"
+        bps < 1024 * 1024 -> String.format(Locale.US, "%.0fK", bps / 1024.0)
+        else -> String.format(Locale.US, "%.1fM", bps / (1024.0 * 1024.0))
+    }
+}
+
+fun displayedKbps(bps: Long, units: String): Double {
+    return if (units == "bits") bps * 8.0 / 1000.0 else bps / 1024.0
+}
+
+fun speedColorHex(kbps: Double): String {
+    return when {
+        kbps < 20 -> "#FF4444"
+        kbps < 1000 -> "#FFBB33"
+        else -> "#4CAF50"
     }
 }
 
 class SpeedService : Service() {
 
     companion object {
-        const val ACTION_SPEED_UPDATE = "pk.techtonic.netspeed.SPEED_UPDATE"
-        const val EXTRA_DOWN = "down"
-        const val EXTRA_UP = "up"
-        const val EXTRA_DAY_TOTAL = "day_total"
-        const val EXTRA_DAY_MOBILE = "day_mobile"
-        const val EXTRA_DAY_WIFI = "day_wifi"
         private const val NOTIF_ID = 1
         private const val CHANNEL_ID = "netspeed"
 
@@ -74,7 +116,7 @@ class SpeedService : Service() {
         super.onCreate()
         prefs = Prefs(this)
         createChannel()
-        startForeground(NOTIF_ID, buildNotification(0, 0, 0, 0, 0))
+        startForeground(NOTIF_ID, buildNotification(0, 0, 0, 0, 0, true))
         handler.post(tick)
     }
 
@@ -123,16 +165,14 @@ class SpeedService : Service() {
         val dayWifi = (dayTotal - dayMobile).coerceAtLeast(0L)
 
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIF_ID, buildNotification(down, up, dayTotal, dayMobile, dayWifi))
+        nm.notify(NOTIF_ID, buildNotification(down, up, dayTotal, dayMobile, dayWifi, isConnected()))
+    }
 
-        sendBroadcast(
-            Intent(ACTION_SPEED_UPDATE)
-                .putExtra(EXTRA_DOWN, down)
-                .putExtra(EXTRA_UP, up)
-                .putExtra(EXTRA_DAY_TOTAL, dayTotal)
-                .putExtra(EXTRA_DAY_MOBILE, dayMobile)
-                .putExtra(EXTRA_DAY_WIFI, dayWifi)
-        )
+    private fun isConnected(): Boolean {
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     private fun createChannel() {
@@ -146,28 +186,122 @@ class SpeedService : Service() {
         nm.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(
+    private fun openMainPendingIntent(): PendingIntent {
+        val openIntent = Intent(this, MainActivity::class.java)
+        return PendingIntent.getActivity(
+            this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun indicatorIcon(text: String): IconCompat {
+        val density = resources.displayMetrics.density
+        val h = (28 * density).toInt()
+        val w = h * 3
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint().apply {
+            color = Color.WHITE
+            textSize = h * 0.68f
+            typeface = Typeface.DEFAULT_BOLD
+            isAntiAlias = true
+        }
+        val bounds = Rect()
+        paint.getTextBounds(text, 0, text.length, bounds)
+        val x = (w - bounds.width()) / 2f - bounds.left
+        val y = (h + bounds.height()) / 2f - bounds.bottom
+        canvas.drawText(text, x, y, paint)
+        return IconCompat.createWithBitmap(bitmap)
+    }
+
+    private fun transparentIcon(): IconCompat {
+        val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        return IconCompat.createWithBitmap(bitmap)
+    }
+
+    private fun buildBigText(
         down: Long,
         up: Long,
         dayTotal: Long,
         dayMobile: Long,
         dayWifi: Long
+    ): Spanned {
+        val units = prefs.speedUnits
+        val parts = mutableListOf<String>()
+        if (prefs.showDownUp) {
+            val downColor = speedColorHex(displayedKbps(down, units))
+            val upColor = speedColorHex(displayedKbps(up, units))
+            parts.add("<font color='$downColor'>↓ ${formatSpeed(down, units)}</font>")
+            parts.add("<font color='$upColor'>↑ ${formatSpeed(up, units)}</font>")
+        }
+        if (prefs.showDailyMobile) {
+            parts.add("Mobile: " + formatBytes(dayMobile, prefs.dataUnits))
+        }
+        if (prefs.showDailyWifi) {
+            parts.add("Wi-Fi: " + formatBytes(dayWifi, prefs.dataUnits))
+        }
+        parts.add("Today: " + formatBytes(dayTotal, prefs.dataUnits))
+        return Html.fromHtml(parts.joinToString("<br>"), Html.FROM_HTML_MODE_LEGACY)
+    }
+
+    private fun buildCompactText(dayTotal: Long, dayMobile: Long, dayWifi: Long): String {
+        val parts = mutableListOf<String>()
+        if (prefs.showDailyMobile) {
+            parts.add("Mobile: " + formatBytes(dayMobile, prefs.dataUnits))
+        }
+        if (prefs.showDailyWifi) {
+            parts.add("Wi-Fi: " + formatBytes(dayWifi, prefs.dataUnits))
+        }
+        parts.add("Today: " + formatBytes(dayTotal, prefs.dataUnits))
+        return parts.joinToString("  •  ")
+    }
+
+    private fun buildNotification(
+        down: Long,
+        up: Long,
+        dayTotal: Long,
+        dayMobile: Long,
+        dayWifi: Long,
+        connected: Boolean
     ): Notification {
-        val openIntent = Intent(this, MainActivity::class.java)
-        val pending = PendingIntent.getActivity(
-            this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE
-        )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("\u2193 " + formatSpeed(down) + "   \u2191 " + formatSpeed(up))
-            .setContentText(
-                "Today: " + formatBytes(dayTotal) +
-                    "  (Mobile " + formatBytes(dayMobile) +
-                    " \u2022 Wi-Fi " + formatBytes(dayWifi) + ")"
-            )
-            .setContentIntent(pending)
+        val hidden = !connected && prefs.hideWhenDisconnected
+        val units = prefs.speedUnits
+        val downText = formatSpeed(down, units)
+        val upText = formatSpeed(up, units)
+
+        val indicatorText = when (prefs.speedToShow) {
+            "down" -> formatCompact(down, units)
+            "up" -> formatCompact(up, units)
+            else -> formatCompact(down + up, units)
+        }
+
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(if (hidden) transparentIcon() else indicatorIcon(indicatorText))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .build()
+            .setContentIntent(openMainPendingIntent())
+
+        if (hidden) {
+            builder.setContentTitle("")
+            builder.setContentText("")
+        } else {
+            if (prefs.showDownUp) {
+                builder.setContentTitle("↓ $downText   ↑ $upText")
+            } else {
+                builder.setContentTitle("TECHTONICPK Net Speed")
+            }
+            if (prefs.notificationStyle == "full") {
+                builder.setStyle(
+                    NotificationCompat.BigTextStyle()
+                        .bigText(buildBigText(down, up, dayTotal, dayMobile, dayWifi))
+                )
+                builder.setContentText("Today: " + formatBytes(dayTotal, prefs.dataUnits))
+            } else {
+                builder.setContentText(buildCompactText(dayTotal, dayMobile, dayWifi))
+            }
+            if (prefs.showSettingsButton) {
+                builder.addAction(0, "Settings", openMainPendingIntent())
+            }
+        }
+        return builder.build()
     }
 }

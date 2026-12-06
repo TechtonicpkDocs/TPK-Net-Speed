@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <PreferenceCategory android:title="Notification Settings">
+
+        <SwitchPreferenceCompat
+            android:key="speed_enabled"
+            android:title="Enable indicator"
+            android:summary="Show NetSpeed indicator in the status bar"
+            android:defaultValue="true" />
+
+        <ListPreference
+            android:key="speed_to_show"
+            android:title="Speed to show in indicator icon"
+            android:entries="@array/speed_to_show_entries"
+            android:entryValues="@array/speed_to_show_values"
+            android:defaultValue="total"
+            android:summary="%s" />
+
+        <Preference
+            android:key="notification_settings"
+            android:title="Notification settings"
+            android:summary="Priority, lock screen notification, etc." />
+
+        <Preference
+            android:key="notification_settings_disconnected"
+            android:title="Notification settings - disconnected"
+            android:summary="Use different notification settings (priority, lock screen notification, etc.) when disconnected" />
+
+        <SwitchPreferenceCompat
+            android:key="hide_disconnected"
+            android:title="Hide when disconnected (Experimental)"
+            android:summary="Hide indicator when not connected to any network"
+            android:defaultValue="false" />
+
+        <ListPreference
+            android:key="speed_units"
+            android:title="Speed units"
+            android:entries="@array/speed_units_entries"
+            android:entryValues="@array/speed_units_values"
+            android:defaultValue="bytes"
+            android:summary="%s" />
+
+        <ListPreference
+            android:key="data_units"
+            android:title="Data usage units"
+            android:entries="@array/data_units_entries"
+            android:entryValues="@array/data_units_values"
+            android:defaultValue="mib"
+            android:summary="%s" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="Notification Layout">
+
+        <ListPreference
+            android:key="notification_style"
+            android:title="Notification Style"
+            android:entries="@array/notification_style_entries"
+            android:entryValues="@array/notification_style_values"
+            android:defaultValue="compact"
+            android:summary="%s" />
+
+        <SwitchPreferenceCompat
+            android:key="show_daily_mobile"
+            android:title="Daily data usage"
+            android:summary="Show daily mobile data usage in notification"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="show_daily_wifi"
+            android:title="Daily WiFi usage"
+            android:summary="Show daily WiFi usage in notification"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="show_down_up"
+            android:title="Download/Upload speed"
+            android:summary="Show down/up speeds in notification"
+            android:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            android:key="show_settings_button"
+            android:title="Settings button"
+            android:summary="Show a button in notification to open settings"
+            android:defaultValue="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="General Options">
+
+        <SwitchPreferenceCompat
+            android:key="start_on_boot"
+            android:title="Start on boot"
+            android:summary="The indicator will be started on boot"
+            android:defaultValue="true" />
+
+        <Preference
+            android:key="disable_battery_opt"
+            android:title="Disable battery optimisations"
+            android:summary="If the notification stops, open battery optimisation settings and choose Don't optimise for TECHTONICPK Net Speed" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>
