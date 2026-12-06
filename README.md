@@ -14,8 +14,8 @@ beyond the notification.
   (one line) or Full (expanded lines).
 - **Speed colours (expanded notification, Full style):** down arrow
   on the first line, up arrow on the second, each coloured by its
-  own live speed — under 20 KB/s RED (weak), 20 to 1000 KB/s YELLOW
-  (medium), over 1000 KB/s (1 MB/s) GREEN (strong). The collapsed
+  own live speed — under 20 KB/s RED (weak), 20 to 500 KB/s YELLOW
+  (medium), over 500 KB/s GREEN (strong). The collapsed
   notification title stays plain text; colours show when you pull
   the notification shade down.
 - **Today's data usage,** split into Mobile and Wi-Fi (resets at

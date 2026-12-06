@@ -78,7 +78,7 @@ fun displayedKbps(bps: Long, units: String): Double {
 fun speedColorHex(kbps: Double): String {
     return when {
         kbps < 20 -> "#FF4444"
-        kbps < 1000 -> "#FFBB33"
+        kbps < 500 -> "#FFBB33"
         else -> "#4CAF50"
     }
 }
