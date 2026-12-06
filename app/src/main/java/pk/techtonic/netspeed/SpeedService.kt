@@ -194,17 +194,21 @@ class SpeedService : Service() {
     }
 
     private fun indicatorIcon(text: String): IconCompat {
+        // The status bar squeezes the icon into a small slot, so the text
+        // must fill the bitmap: text at 92% of the height, and the bitmap
+        // only as wide as the text needs. That makes the digits come out
+        // about the same size as the clock, instead of tiny and unreadable.
         val density = resources.displayMetrics.density
-        val h = (28 * density).toInt()
-        val w = h * 3
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
+        val h = (48 * density).toInt()
         val paint = Paint().apply {
             color = Color.WHITE
-            textSize = h * 0.68f
+            textSize = h * 0.92f
             typeface = Typeface.DEFAULT_BOLD
             isAntiAlias = true
         }
+        val w = (paint.measureText(text) + h * 0.16f).toInt()
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
         val bounds = Rect()
         paint.getTextBounds(text, 0, text.length, bounds)
         val x = (w - bounds.width()) / 2f - bounds.left
