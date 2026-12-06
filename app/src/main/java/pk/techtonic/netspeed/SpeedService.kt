@@ -55,24 +55,25 @@ fun formatBytes(n: Long, units: String): String {
     }
 }
 
-fun formatIconSpeed(bps: Long, units: String): String {
-    // Status-bar icon text: number + unit + "/s", always, max 6 chars
-    // ("80K/s", "999B/s", "1.2M/s") so the icon never grows wider than
-    // the slot and the digits never shrink as the number grows.
+fun formatIconParts(bps: Long, units: String): Pair<String, String> {
+    // Two-row icon parts: the number on top, the unit ("K/s", "B/s",
+    // "M/s") below. One row of 6 chars ("80K/s") forces Android to
+    // shrink the whole icon to fit its slot, so the text stays tiny.
+    // Two short rows keep the bitmap near-square, so the number stays big.
     if (units == "bits") {
         val bits = bps * 8
         return when {
-            bits < 1000 -> "${bits}b/s"
-            bits < 100_000 -> "${bits / 1000}Kb/s"
-            else -> "${(bits / 1_000_000.0).toInt()}Mb/s"
+            bits < 1000 -> "$bits" to "b/s"
+            bits < 100_000 -> "${bits / 1000}" to "Kb/s"
+            else -> "${(bits / 1_000_000.0).toInt()}" to "Mb/s"
         }
     }
     return when {
-        bps < 1000 -> "${bps}B/s"
-        bps < 1024 * 1024 -> "${(bps / 1024).toInt()}K/s"
+        bps < 1000 -> "$bps" to "B/s"
+        bps < 1024 * 1024 -> "${(bps / 1024).toInt()}" to "K/s"
         bps / (1024.0 * 1024.0) < 10 ->
-            String.format(Locale.US, "%.1fM/s", bps / (1024.0 * 1024.0))
-        else -> "${(bps / (1024.0 * 1024.0)).toInt()}M/s"
+            String.format(Locale.US, "%.1f", bps / (1024.0 * 1024.0)) to "M/s"
+        else -> "${(bps / (1024.0 * 1024.0)).toInt()}" to "M/s"
     }
 }
 
@@ -198,29 +199,59 @@ class SpeedService : Service() {
         )
     }
 
-    private fun indicatorIcon(text: String): IconCompat {
-        // The status bar caps the icon's width: a bitmap sized to the text
-        // shrinks as the number grows (1 digit big, 4 digits thin). So the
-        // canvas width is FIXED — measured once from the widest icon string
-        // ("999K/s", 6 chars) — and the text size never changes. Every
-        // value then renders at the same height, about the clock's size.
+    private fun indicatorIcon(value: String, unit: String): IconCompat {
+        // TWO rows: the number big on top, the unit below. A single row
+        // ("80K/s", 6 chars) is so wide that Android shrinks the whole
+        // icon to fit its slot — that is why the text stayed tiny even
+        // with a fixed-width canvas. Two short rows keep the bitmap
+        // near-square, so the number renders about twice as tall. The
+        // size comes from Settings ("Indicator size"): Small / Medium /
+        // Large — it applies on the next second, no restart needed.
+        // Each entry: number text size, unit text size, number band
+        // top/bottom, unit band top/bottom (fractions of the height).
         val density = resources.displayMetrics.density
         val h = (48 * density).toInt()
-        val paint = Paint().apply {
+        val size = when (prefs.indicatorSize) {
+            "small" -> floatArrayOf(0.44f, 0.24f, 0.02f, 0.50f, 0.54f, 0.96f)
+            "large" -> floatArrayOf(0.68f, 0.26f, 0.00f, 0.70f, 0.72f, 0.98f)
+            else -> floatArrayOf(0.56f, 0.30f, 0.02f, 0.60f, 0.62f, 0.98f)
+        }
+        val valuePaint = Paint().apply {
             color = Color.WHITE
-            textSize = h * 0.92f
+            textSize = h * size[0]
             typeface = Typeface.DEFAULT_BOLD
             isAntiAlias = true
         }
-        val w = (paint.measureText("999K/s") + h * 0.16f).toInt()
+        val unitPaint = Paint().apply {
+            color = Color.WHITE
+            textSize = h * size[1]
+            typeface = Typeface.DEFAULT_BOLD
+            isAntiAlias = true
+        }
+        val w = (maxOf(
+            valuePaint.measureText("999"),
+            unitPaint.measureText("Kb/s")
+        ) + h * 0.16f).toInt()
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        drawCentred(canvas, valuePaint, value, w, h * size[2], h * size[3])
+        drawCentred(canvas, unitPaint, unit, w, h * size[4], h * size[5])
+        return IconCompat.createWithBitmap(bitmap)
+    }
+
+    private fun drawCentred(
+        canvas: Canvas,
+        paint: Paint,
+        text: String,
+        w: Int,
+        top: Float,
+        bottom: Float
+    ) {
         val bounds = Rect()
         paint.getTextBounds(text, 0, text.length, bounds)
         val x = (w - bounds.width()) / 2f - bounds.left
-        val y = (h + bounds.height()) / 2f - bounds.bottom
+        val y = (top + bottom + bounds.height()) / 2f - bounds.bottom
         canvas.drawText(text, x, y, paint)
-        return IconCompat.createWithBitmap(bitmap)
     }
 
     private fun transparentIcon(): IconCompat {
@@ -287,14 +318,16 @@ class SpeedService : Service() {
         val hidden = !connected && prefs.hideWhenDisconnected
         val units = prefs.speedUnits
 
-        val indicatorText = when (prefs.speedToShow) {
-            "down" -> formatIconSpeed(down, units)
-            "up" -> formatIconSpeed(up, units)
-            else -> formatIconSpeed(down + up, units)
-        }
+        val (iconValue, iconUnit) = formatIconParts(
+            when (prefs.speedToShow) {
+                "down" -> down
+                "up" -> up
+                else -> down + up
+            }, units
+        )
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(if (hidden) transparentIcon() else indicatorIcon(indicatorText))
+            .setSmallIcon(if (hidden) transparentIcon() else indicatorIcon(iconValue, iconUnit))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openMainPendingIntent())

@@ -15,6 +15,10 @@ class Prefs(context: Context) {
         get() = sp.getString("speed_to_show", "total") ?: "total"
         set(v) = sp.edit().putString("speed_to_show", v).apply()
 
+    var indicatorSize: String
+        get() = sp.getString("indicator_size", "large") ?: "large"
+        set(v) = sp.edit().putString("indicator_size", v).apply()
+
     var hideWhenDisconnected: Boolean
         get() = sp.getBoolean("hide_disconnected", false)
         set(v) = sp.edit().putBoolean("hide_disconnected", v).apply()

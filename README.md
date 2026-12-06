@@ -7,10 +7,13 @@ beyond the notification.
 ## What it shows
 
 - **Status bar indicator:** the live speed as text in the status bar
-  (drawn into the notification icon, updated every second), always
-  with its unit — e.g. 80K/s, 950B/s, 1.2M/s. The icon canvas is a
-  fixed width (the widest 6-character value), so the digits stay the
-  same size no matter how big the number gets. The text is white,
+  (drawn into the notification icon, updated every second), in TWO
+  rows — the number big on top, its unit ("K/s", "B/s", "M/s") smaller
+  below it. One row ("80K/s") is so wide that Android shrinks the whole
+  icon to fit its slot, which is why the text stayed tiny; two short rows
+  keep the icon near-square so the number stays big. Settings has an
+  "Indicator size" option (Small / Medium / Large, default Large) — it
+  applies within a second, no restart needed. The text is white,
   the same as every status-bar icon — Android strips colour from
   status-bar icons, so the colours live in the notification below.
 - **Notification:** down/up speeds and today's usage. Style Compact

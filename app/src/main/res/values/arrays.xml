@@ -34,4 +34,14 @@
         <item>compact</item>
         <item>full</item>
     </string-array>
+    <string-array name="indicator_size_entries">
+        <item>Small</item>
+        <item>Medium</item>
+        <item>Large</item>
+    </string-array>
+    <string-array name="indicator_size_values">
+        <item>small</item>
+        <item>medium</item>
+        <item>large</item>
+    </string-array>
 </resources>
