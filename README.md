@@ -30,7 +30,9 @@ beyond the notification.
   light background), over 500 KB/s GREEN (strong). The colours show
   in the notification title and in the expanded lines.
 - **Today's data usage,** split into Mobile and Wi-Fi (resets at
-  midnight). Units: Bytes per second or Bits per second; data in
+  midnight). Speed units: bytes per second or bits per second —
+  speed is never shown in bytes, the smallest unit is K/s
+  (below 1 KB/s it shows as a decimal, e.g. 0.5 K/s); data in
   MiB (1024) or MB (1000).
 - **Hide when disconnected (Experimental):** when no network is
   connected the indicator goes blank. The service keeps running
@@ -57,5 +59,8 @@ GitHub Actions builds the debug APK on every push to `main`
 - Package: `pk.techtonic.netspeed`
 - minSdk 24, targetSdk 34
 - v1.1.0 (versionCode 2)
+- v1.1.5 (versionCode 7): Dashboard screen + manual daily reset.
+- v1.1.6 (versionCode 8): no B/s anywhere — smallest speed unit is
+  K/s; indicator text made bigger (all three sizes).
 
 powered by TECHTONICPK (03200989317)

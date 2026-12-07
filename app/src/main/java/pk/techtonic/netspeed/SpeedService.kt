@@ -38,8 +38,9 @@ fun formatSpeed(bps: Long, units: String): String {
             else -> String.format(Locale.US, "%.2f Mb/s", bits / 1_000_000.0)
         }
     }
+    // Speed is NEVER shown in bytes: the smallest unit is K/s.
+    // Below 1 KB/s it shows as a decimal, e.g. 0.5 K/s.
     return when {
-        bps < 1024 -> "$bps B/s"
         bps < 1024 * 1024 -> String.format(Locale.US, "%.1f KB/s", bps / 1024.0)
         else -> String.format(Locale.US, "%.2f MB/s", bps / (1024.0 * 1024.0))
     }
@@ -56,10 +57,11 @@ fun formatBytes(n: Long, units: String): String {
 }
 
 fun formatIconParts(bps: Long, units: String): Pair<String, String> {
-    // Two-row icon parts: the number on top, the unit ("K/s", "B/s",
+    // Two-row icon parts: the number on top, the unit ("K/s",
     // "M/s") below. One row of 6 chars ("80K/s") forces Android to
     // shrink the whole icon to fit its slot, so the text stays tiny.
     // Two short rows keep the bitmap near-square, so the number stays big.
+    // Bytes are NEVER shown: the smallest unit is K/s.
     if (units == "bits") {
         val bits = bps * 8
         return when {
@@ -68,9 +70,10 @@ fun formatIconParts(bps: Long, units: String): Pair<String, String> {
             else -> "${(bits / 1_000_000.0).toInt()}" to "Mb/s"
         }
     }
+    val k = bps / 1024.0
     return when {
-        bps < 1000 -> "$bps" to "B/s"
-        bps < 1024 * 1024 -> "${(bps / 1024).toInt()}" to "K/s"
+        k < 10 -> String.format(Locale.US, "%.1f", k) to "K/s"
+        k < 1024 -> "${k.toInt()}" to "K/s"
         bps / (1024.0 * 1024.0) < 10 ->
             String.format(Locale.US, "%.1f", bps / (1024.0 * 1024.0)) to "M/s"
         else -> "${(bps / (1024.0 * 1024.0)).toInt()}" to "M/s"
@@ -220,9 +223,9 @@ class SpeedService : Service() {
         val density = resources.displayMetrics.density
         val h = (48 * density).toInt()
         val size = when (prefs.indicatorSize) {
-            "small" -> floatArrayOf(0.44f, 0.24f, 0.02f, 0.50f, 0.54f, 0.96f)
-            "large" -> floatArrayOf(0.68f, 0.26f, 0.00f, 0.70f, 0.72f, 0.98f)
-            else -> floatArrayOf(0.56f, 0.30f, 0.02f, 0.60f, 0.62f, 0.98f)
+            "small" -> floatArrayOf(0.50f, 0.28f, 0.02f, 0.52f, 0.56f, 0.98f)
+            "large" -> floatArrayOf(0.74f, 0.30f, 0.00f, 0.74f, 0.76f, 0.98f)
+            else -> floatArrayOf(0.62f, 0.33f, 0.02f, 0.64f, 0.66f, 0.98f)
         }
         val valuePaint = Paint().apply {
             color = Color.WHITE
@@ -238,7 +241,7 @@ class SpeedService : Service() {
         }
         val w = (maxOf(
             valuePaint.measureText("999"),
-            unitPaint.measureText("Kb/s")
+            unitPaint.measureText("M/s")
         ) + h * 0.16f).toInt()
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
